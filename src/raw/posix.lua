@@ -146,7 +146,9 @@ return function(rawToCrossStat, dataCopier)
 	function fs.islink(p)
 		local s = rawLstat(p)
 		if s == nil then return false end
-		return bit.band(s.st_mode, 0xA000) ~= 0
+		-- The file type is the whole S_IFMT field: a regular file (0x8000) shares a bit with a
+		-- symlink (0xA000), so testing for any of the symlink bits calls every file a link.
+		return bit.band(s.st_mode, 0xF000) == 0xA000
 	end
 
 	---@param p string

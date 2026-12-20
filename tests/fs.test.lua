@@ -270,6 +270,15 @@ test.it("mklink creates a symlink and islink detects it", function()
 	end
 end)
 
+test.it("islink is false for a regular file and a directory", function()
+	local file = tmp("islink-plain.txt")
+	local dir  = tmp("islink-dir")
+	fs.write(file, "plain")
+	fs.mkdir(dir)
+	test.falsy(fs.islink(file))
+	test.falsy(fs.islink(dir))
+end)
+
 test.it("rmlink removes a symlink", function()
 	local target = tmp("rmlink-target.txt")
 	local link   = tmp("rmlink-link")
