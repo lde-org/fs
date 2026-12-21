@@ -11,6 +11,7 @@
 		"windows": ["fs.raw.windows"],
 		"linux": ["fs.raw.linux", "fs.raw.posix"],
 		"macos": ["fs.raw.posix", "fs.raw.kqueue", "fs.raw.macos"],
+		"ios": ["fs.raw.posix", "fs.raw.kqueue", "fs.raw.macos"],
 		"bsd": ["fs.raw.posix", "fs.raw.kqueue", "fs.raw.bsd"],
 		"unix": ["fs.raw.posix"]
 	},
