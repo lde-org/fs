@@ -45,6 +45,8 @@ elseif jit.os == "OSX" then
 	rawfs = require("fs.raw.macos")
 elseif jit.os == "BSD" then
 	rawfs = require("fs.raw.bsd")
+elseif jit.arch == "wasm32" then
+	rawfs = require("fs.raw.web")
 else
 	error("Unsupported OS: " .. jit.os)
 end

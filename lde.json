@@ -13,7 +13,8 @@
 		"macos": ["fs.raw.posix", "fs.raw.kqueue", "fs.raw.macos"],
 		"ios": ["fs.raw.posix", "fs.raw.kqueue", "fs.raw.macos"],
 		"bsd": ["fs.raw.posix", "fs.raw.kqueue", "fs.raw.bsd"],
-		"unix": ["fs.raw.posix"]
+		"unix": ["fs.raw.posix"],
+		"web": ["fs.raw.posix", "fs.raw.web"]
 	},
 	"devDependencies": {
 		"lde-test": { "git": "https://github.com/lde-org/lde" },
