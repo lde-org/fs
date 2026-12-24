@@ -1,6 +1,7 @@
 local ffi = require("ffi")
 
--- The C library is Emscripten's. Its files are in memory, and gone when the page is loaded again.
+-- The C library is Emscripten's. Its files are in memory, and gone when the page is loaded again, except
+-- for those in /data.
 
 -- fs.raw.posix declares this one with a time of 32 bits, unless it is already there.
 ffi.cdef([[
