@@ -261,6 +261,10 @@ end
 local MOVEFILE_REPLACE_EXISTING = 0x1
 local MOVEFILE_COPY_ALLOWED = 0x2
 
+-- A virus scanner looks at each new file, and holds it meanwhile. That takes some milliseconds, rarely a second.
+local ERROR_SHARING_VIOLATION = 32
+local MOVE_ATTEMPTS, MOVE_WAIT_MILLISECONDS = 100, 20
+
 --- Move a file or directory. MoveFileExW replaces existing files and handles
 --- cross-volume moves natively (copy + delete in one kernel call), so there
 --- is no cross-device fallback needed on Windows.
@@ -269,10 +273,15 @@ local MOVEFILE_COPY_ALLOWED = 0x2
 ---@return boolean
 ---@return string? err
 function fs.moveFile(old, new)
-	if kernel32.MoveFileExW(wide(old), wide(new), MOVEFILE_REPLACE_EXISTING + MOVEFILE_COPY_ALLOWED) ~= 0 then
-		return true
+	local from, to = wide(old), wide(new)
+	local code = 0
+	for _ = 1, MOVE_ATTEMPTS do
+		if kernel32.MoveFileExW(from, to, MOVEFILE_REPLACE_EXISTING + MOVEFILE_COPY_ALLOWED) ~= 0 then return true end
+		code = tonumber(kernel32.GetLastError()) or 0
+		if code ~= ERROR_SHARING_VIOLATION then break end
+		ffi.C.fs_sleep(MOVE_WAIT_MILLISECONDS)
 	end
-	return false, "failed to move: error " .. tostring(kernel32.GetLastError())
+	return false, "failed to move: error " .. code
 end
 
 local GENERIC_WRITE = 0x40000000
