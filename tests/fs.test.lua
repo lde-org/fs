@@ -1007,3 +1007,19 @@ test.it("globToPattern ? matches single non-separator character", function()
 	test.truthy(string.find("foo.lua", pat))
 	test.falsy(string.find("fo.lua", pat))
 end)
+
+test.it("scan takes / on every platform, and \\ on Windows only", function()
+	local d = tmp("scan-slash")
+	fs.mkdirAll(path.join(d, "one", "two"))
+	fs.write(path.join(d, "one", "two", "a.lua"), "")
+	local function count(glob)
+		local n = 0
+		for file in fs.scan(d, glob) do
+			test.equal(file, path.join("one", "two", "a.lua"))
+			n = n + 1
+		end
+		return n
+	end
+	test.equal(count("**/two/*.lua"), 1)
+	test.equal(count("**\\two\\*.lua"), path.separator == "\\" and 1 or 0)
+end)

@@ -244,15 +244,19 @@ function fs.rmdir(dir)
 end
 
 local sep = string.sub(package.config, 1, 1)
+local SLASH = sep == "\\" and "[/\\]" or "/"
+local NOT_SLASH = sep == "\\" and "[^/\\]" or "[^/]"
 
+--- `/` separates on every platform, so one glob does for all of them. Windows takes `\` as well; elsewhere that is
+--- a letter which a file name may have.
 ---@param glob string
 function fs.globToPattern(glob)
 	local pattern = glob
 		:gsub("([%^%$%(%)%%%.%[%]%+%-])", "%%%1")
-		:gsub("[/\\]", "[/\\]")
+		:gsub(SLASH, SLASH)
 		:gsub("%*%*", "\001")
-		:gsub("%*", "[^/\\]*")
-		:gsub("%?", "[^/\\]")
+		:gsub("%*", NOT_SLASH .. "*")
+		:gsub("%?", NOT_SLASH)
 		:gsub("\001", ".*")
 
 	return "^" .. pattern .. "$"
@@ -272,7 +276,7 @@ function fs.globSuffix(glob)
 		start = start - 1
 	end
 
-	local suffix = glob:sub(start + 1):match("[^/\\]*$")
+	local suffix = glob:sub(start + 1):match(NOT_SLASH .. "*$")
 	if suffix == nil or suffix == "" then
 		return nil
 	end
