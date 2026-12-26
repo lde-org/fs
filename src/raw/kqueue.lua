@@ -193,12 +193,23 @@ return function(fs, vnodeFilter, openFlag)
 				else
 					local relPath = filefds[ident]
 					if relPath then
-						if bit.band(ff, NOTE_WRITE) ~= 0 or bit.band(ff, NOTE_ATTRIB) ~= 0 then
-							callback("modify", relPath)
-						end
 						if bit.band(ff, NOTE_DELETE) ~= 0 or bit.band(ff, NOTE_RENAME) ~= 0 then
 							ffi.C.close(ident)
 							filefds[ident] = nil
+							local absPath = p .. "/" .. relPath
+							if fs.exists(absPath) then
+								-- Many programs save by moving a new file over the old one. The
+								-- directory has the same names as before, so only this event tells.
+								watchEntry(absPath, relPath, false)
+								callback("modify", relPath)
+							else
+								-- A file which appears there later is new for its directory.
+								local parent, name = absPath:match("^(.*)/([^/]*)$")
+								if dirSnaps[parent] then dirSnaps[parent][name] = nil end
+								callback("delete", relPath)
+							end
+						elseif bit.band(ff, NOTE_WRITE) ~= 0 or bit.band(ff, NOTE_ATTRIB) ~= 0 then
+							callback("modify", relPath)
 						end
 					elseif not isDir then
 						if bit.band(ff, NOTE_WRITE) ~= 0 or bit.band(ff, NOTE_ATTRIB) ~= 0 then

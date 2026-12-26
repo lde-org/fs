@@ -438,6 +438,24 @@ test.it("watch detects file modification via poll", function()
 	test.truthy(#events > 0)
 end)
 
+test.it("watch detects each file which is moved over another one", function()
+	local d = tmp("watch-replace")
+	fs.mkdir(d)
+	fs.write(path.join(d, "a.txt"), "1")
+	local names = {}
+	local w = assert(fs.watch(d, function(_, name) names[name] = true end))
+	for i = 2, 3 do
+		local new = path.join(tmpBase, "watch-replace-new")
+		fs.write(new, tostring(i))
+		fs.move(new, path.join(d, "a.txt"))
+		names = {}
+		local deadline = os.time() + 3
+		while not names["a.txt"] and os.time() < deadline do w.poll() end
+		test.truthy(names["a.txt"], "version " .. i)
+	end
+	w.close()
+end)
+
 test.it("watch detects file deletion via poll", function()
 	local d = tmp("watch-delete")
 	fs.mkdir(d)
