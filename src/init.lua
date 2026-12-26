@@ -21,7 +21,13 @@ local path = require("path")
 ---@field wait fun()
 ---@field close fun()
 
+---@class fs.LockOptions
+---@field timeout number? # Seconds to wait for whoever has the lock. 0 only tries. Without it, it waits as long as it takes.
+
 ---@class fs.raw
+---@field takeLock fun(file: string): any, string?, boolean?
+---@field dropLock fun(handle: any, file: string)
+---@field sleep fun(milliseconds: integer)
 ---@field exists fun(p: string): boolean
 ---@field isdir fun(p: string): boolean
 ---@field islink fun(p: string): boolean
@@ -353,6 +359,48 @@ function fs.scan(cwd, glob, opts)
 				end
 			end
 		end
+	end
+end
+
+--- A lock between processes, which only one of them has.
+---@class fs.Lock
+---@field private file string
+---@field private handle any
+local Lock = {}
+Lock.__index = Lock
+
+--- Gives it back. Nothing happens the second time.
+function Lock:unlock()
+	local handle = self.handle
+	self.handle = nil
+	if handle ~= nil then fs.dropLock(handle, self.file) end
+end
+
+--- How long Windows may take to delete a file.
+local DELETE_SECONDS = 2
+local MAX_PAUSE = 20
+
+--- Locks a file or a directory, so that no other `fs.lock` of the same path gets it until `unlock`, in this process
+--- or in another one. The end of the process unlocks it as well, also if it is killed.
+---
+--- What is locked is `<path>.lock`, which is only there meanwhile. So the path itself does not have to exist, and may
+--- be deleted or replaced. The lock is a promise: who does not ask for it is not kept out.
+---@param p string
+---@param options fs.LockOptions?
+---@return fs.Lock? lock
+---@return string? err
+function fs.lock(p, options)
+	local file = p:gsub(sep == "\\" and "[/\\]+$" or "/+$", "") .. ".lock"
+	local timeout = options and options.timeout or math.huge
+	local waited, pause = 0, 1
+	while true do
+		local handle, err, isDeleting = fs.takeLock(file)
+		if handle ~= nil then return setmetatable({ file = file, handle = handle }, Lock) end
+		if err and not (isDeleting and waited < DELETE_SECONDS) then return nil, "cannot lock " .. p .. ": " .. err end
+		if waited >= timeout then return nil, p .. " is locked by somebody else" end
+		fs.sleep(pause)
+		waited = waited + pause / 1000
+		pause = math.min(pause * 2, MAX_PAUSE)
 	end
 end
 

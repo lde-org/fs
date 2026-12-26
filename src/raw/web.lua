@@ -44,6 +44,10 @@ local fs = require("fs.raw.posix")(function(s, modeToStatType)
 	}
 end)
 
+--- There is no other process.
+function fs.takeLock() return 0 end
+function fs.dropLock() end
+
 --- There is nobody else who could change a file.
 function fs.watch()
 	return nil

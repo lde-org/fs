@@ -29,6 +29,14 @@ ffi.cdef([[
 	const char* strerror(int errnum);
 ]])
 
+-- The names are our own, as another module may declare the same functions with other types.
+ffi.cdef([[
+	int fs_flock(int fd, int operation) __asm__("flock");
+	int fs_fcntl(int fd, int command, ...) __asm__("fcntl");
+	int fs_getpid(void) __asm__("getpid");
+	int fs_usleep(unsigned int microseconds) __asm__("usleep");
+]])
+
 ---@type table<number, fs.DirEntry.Type>
 local dTypeToEntryType = {
 	[0] = "unknown",
@@ -55,6 +63,13 @@ else
 	O_CREAT = 0x0040
 	O_TRUNC = 0x0200
 end
+
+local O_RDWR = 0x0002
+local LOCK_EX_NB = 2 + 4
+local F_SETFD, FD_CLOEXEC = 2, 1
+local EWOULDBLOCK = (jit.os == "OSX" or jit.os == "BSD") and 35 or 11
+
+local lockCount = 0
 
 --- Call after defining struct dirent and struct stat in ffi.
 ---@param rawToCrossStat fun(s: ffi.cdata*, modeToStatType: table<number, fs.Stat.Type>): fs.Stat
@@ -108,6 +123,43 @@ return function(rawToCrossStat, dataCopier)
 			end
 		end
 	end
+
+	--- Takes a lock which is a file. The system gives it back when the process ends, however that happens.
+	---@param file string
+	---@return integer? handle
+	---@return string? err # Nothing if somebody else has it.
+	function fs.takeLock(file)
+		local fd = ffi.C.open(file, bit.bor(O_RDWR, O_CREAT), ffi.cast("int", 438)) -- 0666
+		if fd < 0 then return nil, ffi.string(ffi.C.strerror(ffi.errno())) end
+		-- A program which is started meanwhile would hold it as well.
+		ffi.C.fs_fcntl(fd, F_SETFD, ffi.cast("int", FD_CLOEXEC))
+		if ffi.C.fs_flock(fd, LOCK_EX_NB) ~= 0 then
+			local code = ffi.errno()
+			ffi.C.close(fd)
+			return nil, code ~= EWOULDBLOCK and ffi.string(ffi.C.strerror(code)) or nil
+		end
+
+		-- Whoever had it may have deleted the file after it was opened here. Then others lock a new file with this name.
+		lockCount = lockCount + 1
+		local token = ("%-31s"):format(ffi.C.fs_getpid() .. " " .. lockCount .. " " .. tostring({}):sub(8)):sub(1, 31) .. "\n"
+		ffi.C.write(fd, token, #token)
+		local reader = io.open(file, "rb")
+		local found = reader and reader:read("*a")
+		if reader then reader:close() end
+		if found == token then return fd end
+		ffi.C.close(fd)
+		return nil
+	end
+
+	---@param handle integer
+	---@param file string
+	function fs.dropLock(handle, file)
+		os.remove(file)
+		ffi.C.close(handle)
+	end
+
+	---@param milliseconds integer
+	function fs.sleep(milliseconds) ffi.C.fs_usleep(milliseconds * 1000) end
 
 	---@param p string
 	function fs.exists(p)

@@ -1023,3 +1023,68 @@ test.it("scan takes / on every platform, and \\ on Windows only", function()
 	test.equal(count("**/two/*.lua"), 1)
 	test.equal(count("**\\two\\*.lua"), path.separator == "\\" and 1 or 0)
 end)
+
+-- locks
+
+test.it("a lock is had once, and leaves no file behind", function()
+	local target = path.join(tmpBase, "locked")
+	local lock = assert(fs.lock(target))
+	local other, err = fs.lock(target, { timeout = 0 })
+	test.falsy(other)
+	test.truthy(err:find("locked by somebody else", 1, true))
+	assert(fs.lock(target .. "2", { timeout = 0 })):unlock()
+	lock:unlock()
+	lock:unlock()
+	test.falsy(fs.exists(target .. ".lock"))
+
+	fs.mkdir(target)
+	local again = assert(fs.lock(target .. path.separator, { timeout = 0 }))
+	fs.rmdir(target)
+	test.falsy(fs.lock(target, { timeout = 0 }), "also if the directory is gone")
+	again:unlock()
+	test.falsy(fs.lock(path.join(tmpBase, "no", "such", "place")))
+end)
+
+--- Runs Lua code in another process.
+---@param code string
+---@return file*
+local function start(code)
+	local file = path.join(tmpBase, "lock-" .. tostring({}):sub(8) .. ".lua")
+	fs.write(file, ("package.path = %q package.cpath = %q "):format(package.path, package.cpath) .. code)
+	local command = '"' .. env.execPath() .. '" --lua "' .. file .. '"'
+	return assert(io.popen(path.separator == "\\" and '"' .. command .. '"' or command))
+end
+
+test.it("many processes take turns", function()
+	local counter = path.join(tmpBase, "counter")
+	fs.write(counter, "0")
+	local code = ([[
+		local fs = require("fs")
+		for _ = 1, 40 do
+			local lock = assert(fs.lock(%q))
+			local value = tonumber(fs.read(%q))
+			fs.write(%q, tostring(value + 1))
+			lock:unlock()
+		end
+	]]):format(counter, counter, counter)
+	local children = {}
+	for i = 1, 6 do children[i] = start(code) end
+	for _, child in ipairs(children) do test.equal(child:read("*a"), "") child:close() end
+	test.equal(fs.read(counter), "240")
+	test.falsy(fs.exists(counter .. ".lock"))
+end)
+
+test.it("the lock of a process which is gone is free", function()
+	local target = path.join(tmpBase, "abandoned")
+	local child = start(([[
+		local lock = assert(require("fs").lock(%q))
+		io.write("has it") io.stdout:flush()
+		require("ffi").cdef("void _exit(int code);")
+		require("ffi").C._exit(1)
+	]]):format(target))
+	test.equal(child:read("*a"), "has it")
+	child:close()
+	local lock = assert(fs.lock(target, { timeout = 5 }))
+	lock:unlock()
+	test.falsy(fs.exists(target .. ".lock"))
+end)

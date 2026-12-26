@@ -145,6 +145,34 @@ end
 ---@class fs.raw.windows: fs.raw
 local fs = {}
 
+ffi.cdef("void fs_sleep(DWORD milliseconds) __asm__(\"Sleep\");")
+
+local LOCK_ACCESS = 0x40000000 -- GENERIC_WRITE
+local OPEN_ALWAYS = 4
+local FILE_FLAG_DELETE_ON_CLOSE = 0x04000000
+local ERROR_ACCESS_DENIED = 5
+local ERROR_SHARING_VIOLATION = 32
+
+--- Takes a lock which is a file that nobody else can open. Windows closes and deletes it when the process ends,
+--- however that happens.
+---@param file string
+---@return ffi.cdata*? handle
+---@return string? err # Nothing if somebody else has it.
+---@return boolean? isDeleting # It may be on its way out, or there may be no permission.
+function fs.takeLock(file)
+	local handle = kernel32.CreateFileW(wide(file), LOCK_ACCESS, 0, nil, OPEN_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, nil)
+	local code = kernel32.GetLastError()
+	if handle ~= INVALID_HANDLE_VALUE then return handle end
+	if code == ERROR_SHARING_VIOLATION then return nil end
+	return nil, "error " .. tostring(code), code == ERROR_ACCESS_DENIED
+end
+
+---@param handle ffi.cdata*
+function fs.dropLock(handle) kernel32.CloseHandle(handle) end
+
+---@param milliseconds integer
+function fs.sleep(milliseconds) kernel32.fs_sleep(milliseconds) end
+
 ---@param p string
 ---@return (fun(): fs.DirEntry?)?
 function fs.readdir(p)
