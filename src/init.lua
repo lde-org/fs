@@ -31,6 +31,7 @@ local path = require("path")
 ---@field exists fun(p: string): boolean
 ---@field isdir fun(p: string): boolean
 ---@field islink fun(p: string): boolean
+---@field realpath fun(p: string): string? # Where it really is, without any links on the way. nil if it does not exist
 ---@field isfile fun(p: string): boolean
 ---@field readdir fun(p: string): (fun(): fs.DirEntry?)?
 ---@field mkdir fun(p: string): boolean

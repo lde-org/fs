@@ -35,6 +35,7 @@ ffi.cdef([[
 	int fs_fcntl(int fd, int command, ...) __asm__("fcntl");
 	int fs_getpid(void) __asm__("getpid");
 	int fs_usleep(unsigned int microseconds) __asm__("usleep");
+	char* fs_realpath(const char* path, char* resolved) __asm__("realpath");
 ]])
 
 ---@type table<number, fs.DirEntry.Type>
@@ -192,6 +193,14 @@ return function(rawToCrossStat, dataCopier)
 		local s = rawStat(p)
 		if s == nil then return false end
 		return bit.band(s.st_mode, 0x8000) ~= 0
+	end
+
+	local resolved = ffi.new("char[4097]") -- PATH_MAX, with a zero byte
+
+	---@param p string
+	---@return string?
+	function fs.realpath(p)
+		return ffi.C.fs_realpath(p, resolved) ~= nil and ffi.string(resolved) or nil
 	end
 
 	---@param p string

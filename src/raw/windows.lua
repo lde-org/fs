@@ -45,6 +45,7 @@ ffi.cdef([[
 
 	BOOL GetFileAttributesExW(const WCHAR* lpFileName, int fInfoLevelClass, WIN32_FILE_ATTRIBUTE_DATA* lpFileInformation);
 
+	DWORD GetFinalPathNameByHandleW(HANDLE hFile, uint16_t* lpszFilePath, DWORD cchFilePath, DWORD dwFlags);
 	HANDLE CreateFileW(
 		const WCHAR* lpFileName,
 		DWORD dwDesiredAccess,
@@ -456,6 +457,19 @@ function fs.mklink(src, dest)
 		return true
 	end
 	return kernel32.CreateHardLinkW(destW, srcW, nil) ~= 0
+end
+
+---@param p string
+---@return string?
+function fs.realpath(p)
+	local handle = kernel32.CreateFileW(wide(p), 0, 0x7, nil, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nil)
+	if handle == INVALID_HANDLE_VALUE then return nil end
+	local buffer = ffi.new("uint16_t[32768]")
+	local length = kernel32.GetFinalPathNameByHandleW(handle, buffer, 32768, 0)
+	kernel32.CloseHandle(handle)
+	if length == 0 or length >= 32768 then return nil end
+	-- It begins with \\?\, or with \\?\UNC\ for a share.
+	return (narrow(buffer):gsub("^\\\\%?\\UNC\\", "\\\\"):gsub("^\\\\%?\\", ""))
 end
 
 ---@param p string
