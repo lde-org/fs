@@ -1102,3 +1102,17 @@ test.it("realpath leads through links, and knows nothing about what is not there
 	test.equal(fs.realpath(path.join(dir, "none")), nil)
 	fs.rmdir(dir)
 end)
+
+test.skipIf(jit.os == "Windows")("changeTime shows a change which size and modifyTime hide", function()
+	local file, new = tmp("change-time"), tmp("change-time-new")
+	fs.write(file, "1")
+	local before = assert(fs.stat(file))
+	-- The clock of a file system may stand still for some milliseconds.
+	local startedAt = os.clock()
+	while os.clock() - startedAt < 0.05 do end
+	fs.copy(file, new) -- Keeps the time of the last change.
+	fs.move(new, file)
+	local after = assert(fs.stat(file))
+	test.equal(tonumber(after.modifyTime), tonumber(before.modifyTime))
+	test.truthy(after.changeTime > before.changeTime)
+end)

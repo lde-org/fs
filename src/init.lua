@@ -4,6 +4,7 @@ local path = require("path")
 ---@field size number # Size in bytes
 ---@field accessTime number
 ---@field modifyTime number
+---@field changeTime number? # With fractions of a second, and nobody can set it (Unix only)
 ---@field type fs.Stat.Type?
 ---@field mode number? # Permission bits (Unix only)
 

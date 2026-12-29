@@ -61,6 +61,7 @@ local function rawToCrossStat(s, modeToStatType)
 		size = s.st_size,
 		modifyTime = s.st_mtim.tv_sec,
 		accessTime = s.st_atim.tv_sec,
+		changeTime = assert(tonumber(s.st_ctim.tv_sec)) + assert(tonumber(s.st_ctim.tv_nsec)) / 1e9,
 		type = modeToStatType[bit.band(s.st_mode, 0xF000)],
 		mode = bit.band(s.st_mode, 0x1FF)
 	}

@@ -118,6 +118,7 @@ local fs            = require("fs.raw.posix")(function(s, modeToStatType)
 		size = s.st_size,
 		modifyTime = s.st_mtime,
 		accessTime = s.st_atime,
+		changeTime = assert(tonumber(s.st_ctime)) + assert(tonumber(s.st_ctime_nsec)) / 1e9,
 		type = modeToStatType[bit.band(s.st_mode, 0xF000)],
 		mode = bit.band(s.st_mode, 0x1FF)
 	}
