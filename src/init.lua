@@ -355,7 +355,8 @@ function fs.scan(cwd, glob, opts)
 								stack[#stack + 1] = { path = entryPath, iter = inner }
 							end
 						elseif entryType == "file" and string.find(entryPath, pattern) then
-							return absolute and entryPath or path.relative(cwd, entryPath)
+							-- What was put in front of the names above.
+							return absolute and entryPath or entryPath:sub(#cwd + #sep + 1)
 						end
 					end
 				end
